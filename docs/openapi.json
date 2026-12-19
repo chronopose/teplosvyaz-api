@@ -1,0 +1,574 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Теплосвязь API",
+    "version": "2.0.0",
+    "description": "API игры в ассоциативные цепочки. Запустите контейнер с API на локальном порту 3210, чтобы отправлять запросы из этой документации."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3210",
+      "description": "Локальный API"
+    }
+  ],
+  "paths": {
+    "/api/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "Узнать статус сервера",
+        "description": "Поле ready показывает, загрузились ли веса. При отсутствии весов ответ также имеет код 200.",
+        "responses": {
+          "200": {
+            "description": "Текущий статус",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/round": {
+      "post": {
+        "operationId": "createRound",
+        "summary": "Начать раунд",
+        "description": "Создаёт цепочку и возвращает её начальное и конечное слова. Можно передать идентификатор предыдущего раунда. Раунды хранятся в памяти до часа.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Раунд создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Round"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "413": {
+            "$ref": "#/components/responses/BodyTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/UnavailableModel"
+          }
+        }
+      }
+    },
+    "/api/hint": {
+      "post": {
+        "operationId": "getHint",
+        "summary": "Получить подсказку",
+        "description": "Возвращает слово на указанной позиции в исходной цепочке. Подсказка не учитывает слова, которые игрок подобрал самостоятельно.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoundStep"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Подсказка для шага",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hint"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "404": {
+            "$ref": "#/components/responses/RoundExpired"
+          },
+          "413": {
+            "$ref": "#/components/responses/BodyTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/step": {
+      "post": {
+        "operationId": "checkStep",
+        "summary": "Оценить введённое слово",
+        "description": "Проверяет связь с предыдущим словом. На последнем шаге проверяет также связь с финишем. Отклонённое слово можно заменить. Повтор принятого слова на той же позиции возвращает прежний результат.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitStep"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Результат проверки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "404": {
+            "$ref": "#/components/responses/RoundExpired"
+          },
+          "409": {
+            "$ref": "#/components/responses/UnavailableStep"
+          },
+          "413": {
+            "$ref": "#/components/responses/BodyTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/check": {
+      "post": {
+        "operationId": "checkChain",
+        "summary": "Оценить полную цепочку",
+        "description": "Оценивает четыре перехода без изменения прогресса раунда.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckChainRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Оценки всех переходов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "404": {
+            "$ref": "#/components/responses/RoundExpired"
+          },
+          "413": {
+            "$ref": "#/components/responses/BodyTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "operationId": "getOpenApi",
+        "summary": "Скачать контракт OpenAPI",
+        "description": "Возвращает JSON-спецификацию API.",
+        "responses": {
+          "200": {
+            "description": "Спецификация OpenAPI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "openapi",
+                    "info",
+                    "paths"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "required": [
+          "ready",
+          "model",
+          "threshold",
+          "middleCount"
+        ],
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "integer"
+          },
+          "middleCount": {
+            "type": "integer"
+          }
+        }
+      },
+      "CreateRoundRequest": {
+        "type": "object",
+        "properties": {
+          "previousId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Round": {
+        "type": "object",
+        "required": [
+          "id",
+          "start",
+          "finish"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "start": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$"
+          },
+          "finish": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$"
+          }
+        }
+      },
+      "RoundStep": {
+        "type": "object",
+        "required": [
+          "id",
+          "index"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          }
+        }
+      },
+      "Hint": {
+        "type": "object",
+        "required": [
+          "word"
+        ],
+        "properties": {
+          "word": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$"
+          }
+        }
+      },
+      "SubmitStep": {
+        "type": "object",
+        "required": [
+          "id",
+          "index",
+          "word"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "word": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$"
+          }
+        }
+      },
+      "CheckChainRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "middle"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "middle": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        }
+      },
+      "Link": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "score",
+          "reason"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "StepResult": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "complete",
+          "links"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "minItems": 1,
+            "maxItems": 2
+          }
+        }
+      },
+      "ChainResult": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "links"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          }
+        }
+      }
+    },
+    "responses": {
+      "InvalidRequest": {
+        "description": "Некорректный JSON или данные запроса",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ForbiddenOrigin": {
+        "description": "Источник запроса не разрешён",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "RoundExpired": {
+        "description": "Раунд не найден или истёк",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UnavailableStep": {
+        "description": "Шаг недоступен или уже завершён",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "BodyTooLarge": {
+        "description": "Тело запроса больше 4096 байт",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "Ожидается Content-Type: application/json",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Внутренняя ошибка сервера",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UnavailableModel": {
+        "description": "Модель или генерация раунда недоступны",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

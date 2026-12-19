@@ -1,0 +1,7 @@
+/dist/
+/node_modules/
+/reports/
+/models/*
+!/models/tayga.tv
+.env
+*.log

@@ -1,0 +1,73 @@
+name: API CI and delivery
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Tests and OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm test
+      - run: npm run check
+      - run: npx --yes @redocly/cli@2.97.0 lint --extends=spec docs/openapi.json
+
+  container:
+    name: Build and verify container
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and test image
+        run: |
+          docker build --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" -t teplosvyaz-api .
+          container=$(docker run --rm -d -p 127.0.0.1:3210:3210 teplosvyaz-api)
+          trap 'docker stop "$container" >/dev/null' EXIT
+          node scripts/smoke.mjs
+      - name: Publish image to GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag teplosvyaz-api "$image:latest"
+          docker tag teplosvyaz-api "$image:sha-${GITHUB_SHA}"
+          docker push "$image:latest"
+          docker push "$image:sha-${GITHUB_SHA}"
+
+  pages:
+    name: Publish Swagger UI
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [verify, container]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: api-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+      - uses: actions/deploy-pages@v4
+        id: deployment

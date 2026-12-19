@@ -1,0 +1,12 @@
+{
+  "name": "teplosvyaz-api",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "check": "node --check server.mjs && node --check word-model.mjs && node --check server.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
